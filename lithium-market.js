@@ -40,22 +40,6 @@
   const box = element('article', '', 'card');
   box.append(element('h2', '最新主连行情'), element('p', latest.stamp + ' 北京时间 · 新浪期货', 'muted'));
   box.append(element('p', '最新价 ' + number.format(latest.price) + ' 元/吨　持仓 ' + number.format(latest.interest) + ' 手　日内累计成交 ' + number.format(latest.volume) + ' 手'));
-  const details = element('details');
-  details.append(element('summary', '查看近两个月已保存的报价（' + history.length + ' 个时点）'));
-  const scroll = element('div', '', 'scroll');
-  scroll.style.maxHeight = '22rem';
-  scroll.style.overflow = 'auto';
-  const table = element('table');
-  const head = table.createTHead().insertRow();
-  for (const label of ['北京时间', '价格（元/吨）', '持仓（手）', '累计成交（手）']) head.append(element('th', label));
-  const body = table.createTBody();
-  for (const point of history.slice().reverse()) {
-    const row = body.insertRow();
-    for (const value of [point.stamp, ...['price','interest','volume'].map(k => number.format(point[k]))]) row.insertCell().textContent = value;
-  }
-  scroll.append(table);
-  details.append(scroll);
-  box.append(details);
   bar.after(box);
 })().catch(() => {});
 
