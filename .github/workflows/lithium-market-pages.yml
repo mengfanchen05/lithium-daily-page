@@ -1,0 +1,156 @@
+name: Lithium main-contract quote and Pages
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish after validation (unchecked = dry run)
+        type: boolean
+        default: false
+  schedule:
+    - cron: '43 1-7 * * 1-5' # Beijing 09:43–15:43, weekdays
+  push:
+    branches: [main]
+    paths:
+      - '*.html'
+      - '*.css'
+      - '*.js'
+      - lithium-market.json
+concurrency:
+  group: lithium-pages-main
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      deploy: ${{ steps.stage.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate site and prepare public files
+        id: stage
+        env:
+          PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+        run: |
+          python3 - <<'PY'
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          import json, math, os, re, shutil
+
+          china = timezone(timedelta(hours=8))
+          now = datetime.now(china)
+          event = os.environ['GITHUB_EVENT_NAME']
+          publish = os.environ['PUBLISH'] == 'true'
+          source = 'https://finance.sina.com.cn/futures/quotes/LC0.shtml'
+          payload = Path('lithium-market.json')
+          original = payload.read_bytes()
+          current = json.loads(original)
+          if current['source'] != source or not current['history']:
+              raise SystemExit('Unexpected public quote history')
+          def timestamp(value):
+              return datetime.strptime(value, '%Y-%m-%d %H:%M:%S').replace(tzinfo=china)
+          history = current['history']
+          latest = timestamp(history[-1]['stamp'])
+          candidate = original
+          if event != 'push':
+              req = Request('https://hq.sinajs.cn/list=nf_LC0', headers={
+                  'Referer': 'https://finance.sina.com.cn/',
+                  'User-Agent': 'Mozilla/5.0 (compatible; LithiumDaily/1.0)',
+              })
+              with urlopen(req, timeout=15) as response:
+                  raw = response.read(65537)
+              if len(raw) > 65536:
+                  raise SystemExit('Unexpected quote payload size')
+              match = re.search(r'var\s+hq_str_nf_LC0\s*=\s*"([^"]+)"', raw.decode('gb18030'))
+              if not match:
+                  raise SystemExit('No valid main-contract quote returned')
+              fields = match[1].split(',')
+              dates = [f for f in fields[15:] if re.fullmatch(r'\d{4}-\d{2}-\d{2}', f)]
+              if len(fields) < 18 or len(dates) != 1 or not re.fullmatch(r'\d{6}', fields[1]):
+                  raise SystemExit('Unexpected quote fields')
+              stamp = datetime.strptime(dates[0]+fields[1], '%Y-%m-%d%H%M%S').replace(tzinfo=china)
+              price, interest, volume = (float(fields[i]) for i in (8, 13, 14))
+              if not all(map(math.isfinite, (price, interest, volume))) or price <= 0 or any(v < 0 or not v.is_integer() for v in (interest, volume)):
+                  raise SystemExit('Invalid main-contract quote values')
+              if stamp > now + timedelta(minutes=3) or stamp < latest:
+                  raise SystemExit('Source timestamp is older than the saved quote or in the future')
+              if stamp.date() != now.date():
+                  if event == 'schedule':
+                      print('Source has no new Beijing-day quote; keeping the previous edition.')
+                      raise SystemExit(0)
+                  raise SystemExit('Source has no current Beijing-day quote')
+              if stamp > latest:
+                  history.append({'stamp': stamp.strftime('%Y-%m-%d %H:%M:%S'), 'price': price,
+                                  'interest': int(interest), 'volume': int(volume)})
+                  cutoff = stamp.date() - timedelta(days=62)
+                  current['history'] = [point for point in history if timestamp(point['stamp']).date() >= cutoff]
+                  candidate = (json.dumps(current, separators=(',', ':'), ensure_ascii=False, allow_nan=False) + '\n').encode()
+              print(f'Checked source time {stamp.isoformat()}; new quote: {candidate != original}')
+
+          home = Path('index.html').read_text(encoding='utf-8-sig')
+          archive = sorted(p for p in Path('.').iterdir() if re.fullmatch(r'\d{4}-\d{2}-\d{2}\.html', p.name))
+          links = set(re.findall(r'href="(?:\./)?(\d{4}-\d{2}-\d{2}\.html)"', home))
+          if 'src="lithium-market.js"' not in home or not links or not links.issubset({p.name for p in archive}):
+              raise SystemExit('Missing homepage quote script or archive link target')
+          target = Path(os.environ['RUNNER_TEMP']) / 'lithium-public'
+          target.mkdir()
+          for path in [Path(name) for name in ('index.html','chart-hover.css','chart-hover.js','lithium-market.js')] + archive:
+              if not path.is_file() or path.is_symlink() or not path.stat().st_size:
+                  raise SystemExit(f'Missing or invalid public file: {path.name}')
+              shutil.copyfile(path, target / path.name)
+          (target / payload.name).write_bytes(candidate)
+          if publish and candidate != original:
+              if payload.is_symlink():
+                  raise SystemExit('Refusing to modify a symlink')
+              if stamp <= latest:
+                  raise SystemExit('Refusing stale quote write')
+              payload.write_bytes(candidate)
+          if event == 'schedule' and candidate == original:
+              # Retry a failed previous deployment only when the online quote file differs.
+              try:
+                  with urlopen('https://mengfanchen05.github.io/lithium-daily-page/lithium-market.json', timeout=10) as response:
+                      online = json.loads(response.read(1048577))
+              except (OSError, ValueError):
+                  print('Could not verify online quote; leaving deployment unchanged.')
+                  raise SystemExit(0)
+              online_latest = timestamp(online['history'][-1]['stamp'])
+              if online_latest >= latest:
+                  print('No newer quote; no deployment needed.')
+                  raise SystemExit(0)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as outputs:
+              print(f'deploy={str(publish).lower()}', file=outputs)
+          print(f'Validated {len(archive)} archive(s); publish enabled: {publish}')
+          PY
+      - name: Save only the updated public quote history
+        if: steps.stage.outputs.deploy == 'true'
+        run: |
+          if git diff --quiet -- lithium-market.json; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- lithium-market.json
+          git commit -m 'Refresh verified lithium main-contract quote'
+          git push origin HEAD:refs/heads/main
+      - name: Upload allowlisted public Pages files
+        if: steps.stage.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/lithium-public
+  deploy:
+    needs: prepare
+    if: needs.prepare.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4
