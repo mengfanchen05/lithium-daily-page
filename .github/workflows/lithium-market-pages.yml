@@ -39,6 +39,7 @@ jobs:
           python3 - <<'PY'
           from datetime import datetime, timedelta, timezone
           from pathlib import Path
+          from html.parser import HTMLParser
           from urllib.request import Request, urlopen
           import json, math, os, re, shutil
 
@@ -95,7 +96,14 @@ jobs:
           home = Path('index.html').read_text(encoding='utf-8-sig')
           archive = sorted(p for p in Path('.').iterdir() if re.fullmatch(r'\d{4}-\d{2}-\d{2}\.html', p.name))
           links = set(re.findall(r'href="(?:\./)?(\d{4}-\d{2}-\d{2}\.html)"', home))
-          if 'src="lithium-market.js"' not in home or not links or not links.issubset({p.name for p in archive}):
+          class ScriptSources(HTMLParser):
+              sources = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == 'script':
+                      self.sources.append((dict(attrs).get('src') or '').split('?', 1)[0])
+          scripts = ScriptSources()
+          scripts.feed(home)
+          if not {'lithium-market.js', './lithium-market.js'}.intersection(scripts.sources) or not links or not links.issubset({p.name for p in archive}):
               raise SystemExit('Missing homepage quote script or archive link target')
           target = Path(os.environ['RUNNER_TEMP']) / 'lithium-public'
           target.mkdir()
