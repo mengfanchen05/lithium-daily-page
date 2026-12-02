@@ -15,6 +15,7 @@ on:
       - '*.css'
       - '*.js'
       - lithium-market.json
+      - '.github/workflows/lithium-market-pages.yml'
 concurrency:
   group: lithium-pages-main
   cancel-in-progress: false
@@ -103,7 +104,7 @@ jobs:
                       self.sources.append((dict(attrs).get('src') or '').split('?', 1)[0])
           scripts = ScriptSources()
           scripts.feed(home)
-          if not links or not links.issubset({p.name for p in archive}):
+          if not archive or not links.issubset({p.name for p in archive}):
               raise SystemExit(f'Archive references {sorted(links)} do not match available files {[p.name for p in archive]}')
           dynamic_quote = all(marker in home for marker in ("fetch('lithium-market.json'", "document.createElement('script')", "sc.src='lithium-market.js'", 'document.body.append(sc)'))
           if not dynamic_quote and not {'lithium-market.js', './lithium-market.js'}.intersection(scripts.sources):
