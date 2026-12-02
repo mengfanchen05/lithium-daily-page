@@ -105,18 +105,15 @@ jobs:
           scripts.feed(home)
           if not links or not links.issubset({p.name for p in archive}):
               raise SystemExit(f'Archive references {sorted(links)} do not match available files {[p.name for p in archive]}')
-          if not {'lithium-market.js', './lithium-market.js'}.intersection(scripts.sources):
-              if home.count('</body>') != 1:
-                  raise SystemExit('Cannot install the quote script on this homepage')
-              home = home.replace('</body>', '<script src="lithium-market.js"></script></body>')
-              print('Included the quote script in the prepared homepage.')
+          dynamic_quote = all(marker in home for marker in ("fetch('lithium-market.json'", "document.createElement('script')", "sc.src='lithium-market.js'", 'document.body.append(sc)'))
+          if not dynamic_quote and not {'lithium-market.js', './lithium-market.js'}.intersection(scripts.sources):
+              raise SystemExit('No supported quote loader found in homepage')
           target = Path(os.environ['RUNNER_TEMP']) / 'lithium-public'
           target.mkdir()
           for path in [Path(name) for name in ('index.html','chart-hover.css','chart-hover.js','lithium-market.js')] + archive:
               if not path.is_file() or path.is_symlink() or not path.stat().st_size:
                   raise SystemExit(f'Missing or invalid public file: {path.name}')
               shutil.copyfile(path, target / path.name)
-          (target / 'index.html').write_text(home, encoding='utf-8')
           (target / payload.name).write_bytes(candidate)
           if publish and candidate != original:
               if payload.is_symlink():
