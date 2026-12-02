@@ -1,0 +1,9 @@
+.inspectable-plot{position:relative}
+.inspectable-plot .curve-svg{cursor:crosshair;touch-action:pan-y}
+.inspectable-plot .curve-svg:focus-visible{outline:2px solid #67a183;outline-offset:2px;border-radius:6px}
+.chart-readout{position:absolute;z-index:2;top:4px;max-width:calc(100% - 8px);box-sizing:border-box;padding:9px 12px;border:1px solid #bfd0c5;border-radius:8px;background:#fff;color:#1f392c;box-shadow:0 4px 14px #16352825;pointer-events:none;font:12px/1.55 "Microsoft YaHei","PingFang SC",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.chart-readout[hidden]{display:none}
+.chart-readout>strong{display:block;margin-bottom:3px;font-size:12px}
+.readout-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.readout-row span:before{display:inline-block;content:"";width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--series-color)}
+.readout-row b{white-space:nowrap}
