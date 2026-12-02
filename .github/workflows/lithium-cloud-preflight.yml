@@ -1,0 +1,60 @@
+name: Lithium daily cloud preflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check public report files and source feed
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          import json, math, re
+
+          homepage = Path('index.html').read_text(encoding='utf-8-sig')
+          for filename in ('chart-hover.css', 'chart-hover.js', 'lithium-market.js', 'lithium-market.json'):
+              if Path(filename).stat().st_size == 0:
+                  raise SystemExit(f'Empty site file: {filename}')
+          archives = set(re.findall(r'href="(?:\./)?(\d{4}-\d{2}-\d{2}\.html)"', homepage))
+          if not archives or any(not Path(name).is_file() for name in archives):
+              raise SystemExit('Archived report missing')
+          stored = json.loads(Path('lithium-market.json').read_text(encoding='utf-8'))['history'][-1]
+          china = timezone(timedelta(hours=8))
+          latest_stored = datetime.strptime(stored['stamp'], '%Y-%m-%d %H:%M:%S').replace(tzinfo=china)
+          req = Request('https://hq.sinajs.cn/list=nf_LC0', headers={
+              'Referer': 'https://finance.sina.com.cn/',
+              'User-Agent': 'Mozilla/5.0 (compatible; LithiumDaily/1.0)',
+          })
+          with urlopen(req, timeout=15) as res:
+              raw = res.read(65537)
+          if len(raw) > 65536:
+              raise SystemExit('Unexpected quote payload size')
+          row = re.search(r'var\s+hq_str_nf_LC0\s*=\s*"([^"]+)"', raw.decode('gb18030'))
+          if row is None:
+              raise SystemExit('Source did not return an LC0 quote')
+          fields = row[1].split(',')
+          if len(fields) < 18 or not re.fullmatch(r'\d{6}', fields[1]):
+              raise SystemExit('Unrecognized quote format')
+          dates = [x for x in fields[15:] if re.fullmatch(r'\d{4}-\d{2}-\d{2}', x)]
+          if len(dates) != 1:
+              raise SystemExit('Source quote date missing or ambiguous')
+          quote_time = datetime.strptime(dates[0] + fields[1], '%Y-%m-%d%H%M%S').replace(tzinfo=china)
+          values = [float(fields[i]) for i in (8, 13, 14)]
+          if not all(math.isfinite(v) for v in values) or values[0] <= 0 or any(v < 0 or not v.is_integer() for v in values[1:]):
+              raise SystemExit('Invalid quote values')
+          now = datetime.now(china)
+          if quote_time > now + timedelta(minutes=3) or quote_time < now - timedelta(days=5) or quote_time < latest_stored:
+              raise SystemExit(f'Source quote timestamp out of range: {quote_time.isoformat()}')
+          print(f'Checked public site files and {len(archives)} archive link(s).')
+          print(f'LC0 source time {quote_time.isoformat()}; newer than saved: {quote_time > latest_stored}')
+          print('Dry run only: no report files changed or deployed.')
+          PY
