@@ -6,6 +6,11 @@
   const {source, history} = await response.json();
   if (source !== 'https://finance.sina.com.cn/futures/quotes/LC0.shtml' || !history?.length) return;
   const latest = history[history.length - 1];
+  const stampPattern = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
+  const shown = quote.dataset.marketStamp || quote.textContent.match(/报价\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/)?.[1];
+  if (!stampPattern.test(shown || '') || !stampPattern.test(latest?.stamp || '') ||
+      latest.stamp <= shown || !Number.isFinite(latest.price) || latest.price <= 0) return;
+  quote.dataset.marketStamp = latest.stamp;
   const number = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 2});
   function element(tag, text, cls) {
     const node = document.createElement(tag);
