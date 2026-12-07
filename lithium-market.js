@@ -8,9 +8,7 @@
   const latest = history[history.length - 1];
   const stampPattern = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
   const shown = quote.dataset.marketStamp || quote.textContent.match(/报价\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/)?.[1];
-  if (!stampPattern.test(shown || '') || !stampPattern.test(latest?.stamp || '') ||
-      latest.stamp <= shown || !Number.isFinite(latest.price) || latest.price <= 0) return;
-  quote.dataset.marketStamp = latest.stamp;
+  if (!stampPattern.test(latest?.stamp || '') || !Number.isFinite(latest.price) || latest.price <= 0) return;
   const number = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 2});
   function element(tag, text, cls) {
     const node = document.createElement(tag);
@@ -18,6 +16,17 @@
     if (text) node.textContent = text;
     return node;
   }
+  const summary = document.getElementById('futures-latest');
+  if (summary && latest.stamp > summary.dataset.marketStamp) {
+    const sourceLink = element('a', '新浪期货 ↗', 'source');
+    sourceLink.href = source;
+    summary.replaceChildren(element('strong', latest.stamp + ' 北京时间'), '　主连最新价 ' +
+      number.format(latest.price) + ' 元/吨，成交 ' + number.format(latest.volume) +
+      ' 手，持仓 ' + number.format(latest.interest) + ' 手。', sourceLink);
+    summary.dataset.marketStamp = latest.stamp;
+  }
+  if (!stampPattern.test(shown || '') || latest.stamp <= shown) return;
+  quote.dataset.marketStamp = latest.stamp;
   quote.replaceChildren(document.createTextNode('碳酸锂主力连续合约'), element('div', number.format(latest.price), 'price'));
   let unit = '元/吨';
   if (latest.previous > 0) {
@@ -40,11 +49,5 @@
       updated.textContent = chinaTime.replace('T', ' ');
     }
   }
-  const bar = document.querySelector('#futures .titlebar');
-  if (!bar) return;
-  const box = element('article', '', 'card');
-  box.append(element('h2', '最新主连行情'), element('p', latest.stamp + ' 北京时间 · 新浪期货', 'muted'));
-  box.append(element('p', '最新价 ' + number.format(latest.price) + ' 元/吨　持仓 ' + number.format(latest.interest) + ' 手　日内累计成交 ' + number.format(latest.volume) + ' 手'));
-  bar.after(box);
 })().catch(() => {});
 
