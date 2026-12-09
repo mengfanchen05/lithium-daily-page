@@ -38,16 +38,5 @@
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   quote.append(unit, element('br'), '报价 ' + latest.stamp + '　', link);
-  const updated = document.querySelector('#overview .updated time');
-  if (updated) {
-    const sourceTime = latest.stamp.replace(' ', 'T') + '+08:00';
-    const lastModified = Date.parse(response.headers.get('Last-Modified') || '');
-    const latestUpdate = Math.max(Date.parse(sourceTime), Number.isFinite(lastModified) ? lastModified : 0);
-    if (latestUpdate > Date.parse(updated.dateTime)) {
-      const chinaTime = new Date(latestUpdate + 8 * 3600000).toISOString().slice(0, 19);
-      updated.dateTime = chinaTime + '+08:00';
-      updated.textContent = chinaTime.replace('T', ' ');
-    }
-  }
 })().catch(() => {});
 
