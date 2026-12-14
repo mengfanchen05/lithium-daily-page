@@ -289,6 +289,14 @@
       "volume": 141257,
       "previous": 81320,
       "contract": "LC2705"
+    },
+    {
+      "stamp": "2026-12-14 15:01:08",
+      "price": 85060,
+      "interest": 320820,
+      "volume": 187641,
+      "previous": 81320,
+      "contract": "LC2705"
     }
   ]
 }
