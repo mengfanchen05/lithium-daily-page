@@ -9,6 +9,8 @@
   const stampPattern = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
   const shown = quote.dataset.marketStamp || quote.textContent.match(/报价\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/)?.[1];
   if (!stampPattern.test(latest?.stamp || '') || !Number.isFinite(latest.price) || latest.price <= 0) return;
+  // When the editorial edition has a named close, do not replace it with an anonymous same-day quote.
+  if (quote.dataset.marketClose === latest.stamp.slice(0, 10) && !/^LC\d{4}$/.test(latest.contract || '')) return;
   const number = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 2});
   function element(tag, text, cls) {
     const node = document.createElement(tag);
