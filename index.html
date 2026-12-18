@@ -73,14 +73,14 @@ main{padding:25px clamp(20px,2.6vw,44px) 40px}.titlebar{border-bottom:1px solid 
 .focus-row{display:grid;grid-template-columns:2.1em minmax(0,1fr);align-items:start;gap:4px;padding:8px 0;color:#263c32;text-decoration:none}
 .focus-pinned li+li{border-top:1px solid #e3ebe6}
 .focus-row:hover strong{text-decoration:underline}
-.focus-row>div{min-width:0;container-type:inline-size}.focus-row strong{display:block;width:max-content;max-width:none;white-space:nowrap;line-height:1.45;font-size:14px;font-size:clamp(11px,4.8cqi,14px);transform-origin:left center}
-.focus-row .pubdate{display:block;margin-top:3px}
+.focus-row>div{min-width:0}.focus-row strong{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.45;font-size:16px}
 .focus-rank{font-size:14px;color:#61756a;font-variant-numeric:tabular-nums;line-height:1.7}
 .focus-pinned .focus-rank{font-weight:700;color:#8d5427}
 .focus-feed{margin-top:12px;border-top:2px solid #bed2c3;padding-top:8px}
 .focus-feed[hidden]{display:none}
 .focus-track{height:6.8em;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:thin}
 .focus-track .focus-row{min-height:100%;align-content:center;scroll-snap-align:start}
+@media(max-width:440px){.focus-track{height:8.5em}}
 .pubdate{font-size:13px;font-weight:400;letter-spacing:normal;color:#51695b;font-variant-numeric:tabular-nums;white-space:nowrap}
 .focus-controls{display:flex;justify-content:flex-end;gap:6px;align-items:center;margin-top:10px}
 .focus-controls output{margin-right:auto;font-size:13px;color:#53665b}
@@ -309,7 +309,7 @@ document.querySelectorAll('.event-filters button').forEach(button=>button.addEve
     const content = document.createElement('div');
     const title = document.createElement('strong');
     title.textContent = story.dataset.focusTitle || heading.textContent.trim();
-    content.append(title, story.querySelector('.pubdate').cloneNode(true));
+    content.append(title);
     a.append(rank, content);
     li.append(a);
     pins.append(li);
@@ -331,8 +331,6 @@ document.querySelectorAll('.event-filters button').forEach(button=>button.addEve
     const title = document.createElement('strong');
     title.textContent = story.dataset.focusTitle || heading.textContent.trim();
     content.append(title);
-    const date = story.querySelector('.pubdate');
-    if (date) content.append(date.cloneNode(true));
     link.append(rank, content);
     track.append(link);
   }
@@ -347,30 +345,6 @@ document.querySelectorAll('.event-filters button').forEach(button=>button.addEve
   showStory();
   const slides = Array.from(track.children);
   track.parentElement.hidden = slides.length === 0;
-  const focusTitles = [...pins.querySelectorAll('strong'), ...track.querySelectorAll('strong')];
-  function fitFocusTitle(title) {
-    const column = title.parentElement;
-    const available = column.clientWidth;
-    if (!available) return;
-    title.style.fontSize = '';
-    title.style.transform = '';
-    let width = title.getBoundingClientRect().width;
-    if (width <= available) return;
-    const base = parseFloat(window.getComputedStyle(title).fontSize);
-    title.style.fontSize = Math.max(11, Math.floor(base * available / width * 10) / 10) + 'px';
-    width = title.getBoundingClientRect().width;
-    if (width > available) title.style.transform = 'scaleX(' + Math.floor(available / width * 10000) / 10000 + ')';
-  }
-  function fitFocusTitles() { focusTitles.forEach(fitFocusTitle); }
-  fitFocusTitles();
-  document.fonts?.ready.then(fitFocusTitles).catch(() => {});
-  if ('ResizeObserver' in window) {
-    const focusObserver = new ResizeObserver(fitFocusTitles);
-    focusTitles.forEach(title => focusObserver.observe(title.parentElement));
-  } else {
-    window.addEventListener('resize', fitFocusTitles, {passive:true});
-    window.addEventListener('hashchange', fitFocusTitles);
-  }
   if (!slides.length) return;
   const status = controls.querySelector('output');
   const toggle = controls.querySelector('[data-play]');
