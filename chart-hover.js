@@ -70,7 +70,7 @@
       }
       svg.append(markers);
       const heading = document.createElement('strong');
-      heading.textContent = day.replaceAll('-', '/') + (day === '2026-12-01' ? ' · 10:14:59 盘中' : '');
+      heading.textContent = day.replaceAll('-', '/');
       tip.replaceChildren(heading);
       for (const item of values) {
         const row = document.createElement('div'), label = document.createElement('span'), value = document.createElement('b');
