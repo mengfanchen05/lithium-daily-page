@@ -73,7 +73,7 @@ main{padding:25px clamp(20px,2.6vw,44px) 40px}.titlebar{border-bottom:1px solid 
 .focus-row{display:grid;grid-template-columns:2.1em minmax(0,1fr);align-items:start;gap:4px;padding:8px 0;color:#263c32;text-decoration:none}
 .focus-pinned li+li{border-top:1px solid #e3ebe6}
 .focus-row:hover strong{text-decoration:underline}
-.focus-row>div{min-width:0;container-type:inline-size}.focus-row strong{display:block;white-space:nowrap;line-height:1.45;font-size:min(16px,6cqi)}
+.focus-row>div{min-width:0;container-type:inline-size}.focus-row strong{display:block;width:max-content;max-width:none;white-space:nowrap;line-height:1.45;font-size:14px;font-size:clamp(11px,4.8cqi,14px);transform-origin:left center}
 .focus-row .pubdate{display:block;margin-top:3px}
 .focus-rank{font-size:14px;color:#61756a;font-variant-numeric:tabular-nums;line-height:1.7}
 .focus-pinned .focus-rank{font-weight:700;color:#8d5427}
@@ -347,6 +347,30 @@ document.querySelectorAll('.event-filters button').forEach(button=>button.addEve
   showStory();
   const slides = Array.from(track.children);
   track.parentElement.hidden = slides.length === 0;
+  const focusTitles = [...pins.querySelectorAll('strong'), ...track.querySelectorAll('strong')];
+  function fitFocusTitle(title) {
+    const column = title.parentElement;
+    const available = column.clientWidth;
+    if (!available) return;
+    title.style.fontSize = '';
+    title.style.transform = '';
+    let width = title.getBoundingClientRect().width;
+    if (width <= available) return;
+    const base = parseFloat(window.getComputedStyle(title).fontSize);
+    title.style.fontSize = Math.max(11, Math.floor(base * available / width * 10) / 10) + 'px';
+    width = title.getBoundingClientRect().width;
+    if (width > available) title.style.transform = 'scaleX(' + Math.floor(available / width * 10000) / 10000 + ')';
+  }
+  function fitFocusTitles() { focusTitles.forEach(fitFocusTitle); }
+  fitFocusTitles();
+  document.fonts?.ready.then(fitFocusTitles).catch(() => {});
+  if ('ResizeObserver' in window) {
+    const focusObserver = new ResizeObserver(fitFocusTitles);
+    focusTitles.forEach(title => focusObserver.observe(title.parentElement));
+  } else {
+    window.addEventListener('resize', fitFocusTitles, {passive:true});
+    window.addEventListener('hashchange', fitFocusTitles);
+  }
   if (!slides.length) return;
   const status = controls.querySelector('output');
   const toggle = controls.querySelector('[data-play]');
