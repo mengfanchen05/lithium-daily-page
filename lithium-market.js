@@ -22,11 +22,13 @@
   if (summary && latest.stamp > summary.dataset.marketStamp) {
     const sourceLink = element('a', '新浪期货 ↗', 'source');
     sourceLink.href = source;
-    summary.replaceChildren(element('strong', latest.stamp + ' 北京时间'), '　主连最新价 ' +
+    summary.replaceChildren(element('strong', latest.stamp + ' 北京时间'), '　主连快讯（仅期货） ' +
       number.format(latest.price) + ' 元/吨，成交 ' + number.format(latest.volume) +
       ' 手，持仓 ' + number.format(latest.interest) + ' 手。', sourceLink);
     summary.dataset.marketStamp = latest.stamp;
   }
+  // Preserve named editorial context on the overview. Futures-only quotes have their own summary.
+  if (quote.dataset.marketContract || quote.dataset.marketClose) return;
   if (!stampPattern.test(shown || '') || latest.stamp <= shown) return;
   quote.dataset.marketStamp = latest.stamp;
   quote.replaceChildren(document.createTextNode('碳酸锂主力连续合约'), element('div', number.format(latest.price), 'price'));
